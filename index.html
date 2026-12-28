@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中学社会 クイズ大会アリーナ（全130問）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'M PLUS Rounded 1c', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #4c1d95 0%, #1e1b4b 55%, #0f172a 100%);
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+    /* Kahoot風ボタンの立体感とアニメーション */
+    .kahoot-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease, opacity 0.2s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.32);
+    }
+    .kahoot-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      box-shadow: 0 8px 0 rgba(0, 0, 0, 0.35);
+    }
+    .kahoot-btn:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+    .btn-red    { background-color: #e21b3c; }
+    .btn-blue   { background-color: #1368ce; }
+    .btn-yellow { background-color: #d89e00; }
+    .btn-green  { background-color: #26890c; }
+
+    .correct-highlight {
+      outline: 5px solid #fde047;
+      box-shadow: 0 0 28px rgba(253, 224, 71, 0.85), 0 6px 0 rgba(0,0,0,0.3) !important;
+      transform: scale(1.02);
+      z-index: 10;
+    }
+    .dimmed-choice {
+      opacity: 0.35;
+      filter: grayscale(35%);
+    }
+
+    /* ポップインアニメーション */
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 表彰台せり上がりアニメーション */
+    @keyframes riseUp {
+      0% { transform: translateY(60px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .podium-1 { animation: riseUp 0.7s ease-out 0.6s both; }
+    .podium-2 { animation: riseUp 0.7s ease-out 0.3s both; }
+    .podium-3 { animation: riseUp 0.7s ease-out 0.05s both; }
+
+    /* カウントダウン円グラフ */
+    .timer-ring {
+      transition: stroke-dashoffset 0.1s linear, stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* 紙吹雪キャンバス */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-yellow-400 selection:text-indigo-950">
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- メインコンテナ -->
+  <div id="app" class="min-h-screen flex flex-col items-center justify-between p-3 sm:p-5 max-w-6xl mx-auto relative z-10">
+
+    <!-- ==================== 1. スタート・設定画面 ==================== -->
+    <section id="screen-start" class="w-full max-w-4xl my-auto animate-pop">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur px-4 py-1.5 rounded-full text-sm font-bold text-yellow-300 mb-3 border border-white/20">
+          <span>🏆</span> 中学社会科・全130問収録
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight drop-shadow-lg bg-gradient-to-r from-yellow-300 via-white to-cyan-300 bg-clip-text text-transparent">
+          社会科クイズ大会アリーナ
+        </h1>
+        <p class="text-indigo-200 mt-2 text-sm sm:text-base font-medium">
+          世界地理50問 ＋ 歴史（古代〜江戸中期）80問 ／ Kahoot!風4択バトル
+        </p>
+      </div>
+
+      <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5 sm:p-7 shadow-2xl space-y-6">
+        <!-- モード選択 -->
+        <div>
+          <label class="block text-sm font-extrabold text-yellow-300 mb-2.5 tracking-wide">① プレイモードを選ぶ</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" id="mode-team-btn" onclick="selectMode('team')"
+              class="mode-card text-left p-4 rounded-2xl border-2 transition-all bg-indigo-600/80 border-yellow-300 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="text-lg sm:text-xl font-black">👥 みんなでチーム対抗</span>
+                <span class="text-xs font-bold bg-yellow-300 text-indigo-950 px-2.5 py-0.5 rounded-full">司会・投影用</span>
+              </div>
+              <p class="text-xs sm:text-sm text-indigo-100 mt-1.5">1つの画面をみんなで見ながら早押し・相談！最大6チームで得点を競います。</p>
+            </button>
+            <button type="button" id="mode-solo-btn" onclick="selectMode('solo')"
+              class="mode-card text-left p-4 rounded-2xl border-2 transition-all bg-white/5 border-white/20 hover:bg-white/10">
+              <div class="flex items-center justify-between">
+                <span class="text-lg sm:text-xl font-black">🚀 ひとりでハイスコア挑戦</span>
+                <span class="text-xs font-bold bg-cyan-400 text-indigo-950 px-2.5 py-0.5 rounded-full">個人戦</span>
+              </div>
+              <p class="text-xs sm:text-sm text-indigo-200 mt-1.5">4択を素早くクリック！スピードボーナス＆連続コンボで高得点を目指します。</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- チーム設定パネル（チームモード時のみ表示） -->
+        <div id="team-setup-panel" class="bg-black/25 rounded-2xl p-4 border border-white/10">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-sm font-extrabold text-cyan-300">参加チーム設定（2〜6チーム）</span>
+            <div class="flex gap-2">
+              <button type="button" onclick="removeTeam()" class="px-3 py-1 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-xs font-bold transition">－ 減らす</button>
+              <button type="button" onclick="addTeam()" class="px-3 py-1 rounded-xl bg-emerald-500/80 hover:bg-emerald-500 text-xs font-bold transition">＋ チーム追加</button>
+            </div>
+          </div>
+          <div id="team-inputs" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- ジャンル・出題数・制限時間 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm font-extrabold text-yellow-300 mb-2">② 出題ジャンル</label>
+            <div class="flex flex-col gap-2">
+              <button type="button" data-genre="geo" onclick="selectGenre('geo')" class="genre-btn px-3.5 py-2.5 rounded-xl font-bold text-sm text-left border-2 transition bg-white/10 border-white/20">🌍 世界地理（50問）</button>
+              <button type="button" data-genre="hist" onclick="selectGenre('hist')" class="genre-btn px-3.5 py-2.5 rounded-xl font-bold text-sm text-left border-2 transition bg-white/10 border-white/20">🏯 歴史：古代〜江戸中期（80問）</button>
+              <button type="button" data-genre="mix" onclick="selectGenre('mix')" class="genre-btn px-3.5 py-2.5 rounded-xl font-bold text-sm text-left border-2 transition bg-indigo-600 border-yellow-300">⚡ 地理＋歴史ミックス（全130問）</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-extrabold text-yellow-300 mb-2">③ 出題数（ランダム）</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-count="10" onclick="selectCount(10)" class="count-btn py-2.5 rounded-xl font-extrabold text-sm border-2 transition bg-indigo-600 border-yellow-300">10問</button>
+              <button type="button" data-count="20" onclick="selectCount(20)" class="count-btn py-2.5 rounded-xl font-extrabold text-sm border-2 transition bg-white/10 border-white/20">20問</button>
+              <button type="button" data-count="30" onclick="selectCount(30)" class="count-btn py-2.5 rounded-xl font-extrabold text-sm border-2 transition bg-white/10 border-white/20">30問</button>
+              <button type="button" data-count="999" onclick="selectCount(999)" class="count-btn py-2.5 rounded-xl font-extrabold text-sm border-2 transition bg-white/10 border-white/20">全問</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-extrabold text-yellow-300 mb-2">④ 制限時間 ＆ 効果音</label>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <button type="button" data-time="10" onclick="selectTime(10)" class="time-btn py-2 rounded-xl font-extrabold text-sm border-2 transition bg-white/10 border-white/20">10秒</button>
+              <button type="button" data-time="15" onclick="selectTime(15)" class="time-btn py-2 rounded-xl font-extrabold text-sm border-2 transition bg-indigo-600 border-yellow-300">15秒</button>
+              <button type="button" data-time="20" onclick="selectTime(20)" class="time-btn py-2 rounded-xl font-extrabold text-sm border-2 transition bg-white/10 border-white/20">20秒</button>
+              <button type="button" data-time="30" onclick="selectTime(30)" class="time-btn py-2 rounded-xl font-extrabold text-sm border-2 transition bg-white/10 border-white/20">30秒</button>
+            </div>
+            <button type="button" id="sound-toggle-btn" onclick="toggleSound()"
+              class="w-full py-2 px-3 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 border border-emerald-300/50 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <span id="sound-icon">🔊</span> <span id="sound-label">効果音：ON</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- スタートボタン -->
+        <div class="pt-2">
+          <button type="button" onclick="startQuiz()"
+            class="kahoot-btn w-full py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-indigo-950 font-black text-xl sm:text-2xl tracking-wider cursor-pointer">
+            🎮 クイズ大会をスタート！
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. クイズ進行画面 ==================== -->
+    <section id="screen-quiz" class="hidden w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4">
+      <!-- トップバー -->
+      <div class="w-full bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="confirmQuit()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">🏠 終了</button>
+          <span id="q-counter" class="text-base sm:text-lg font-black text-yellow-300">1 / 10</span>
+          <span id="q-genre-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-cyan-500/30 border border-cyan-300/50 text-cyan-100">世界地理</span>
+        </div>
+
+        <!-- ひとりモード用スコア＆コンボ -->
+        <div id="solo-hud" class="hidden flex items-center gap-4">
+          <div id="solo-combo-badge" class="hidden px-3 py-1 rounded-full bg-orange-500 text-white text-xs sm:text-sm font-black animate-bounce">
+            🔥 0連続正解!
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-indigo-200 font-bold">SCORE</div>
+            <div id="solo-score-display" class="text-xl sm:text-2xl font-black text-yellow-300 leading-none">0</div>
+          </div>
+        </div>
+
+        <!-- 効果音ボタン（進行中も切替可） -->
+        <button type="button" onclick="toggleSound()" id="quiz-sound-btn" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">🔊 音ON</button>
+      </div>
+
+      <!-- チームモード用リアルタイム順位バー -->
+      <div id="team-scoreboard-bar" class="hidden w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+
+      <!-- 進行プログレスバー -->
+      <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+        <div id="time-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-rose-500 transition-all duration-100" style="width: 100%;"></div>
+      </div>
+
+      <!-- 問題文 ＆ 円形タイマー -->
+      <div class="flex-1 flex flex-col items-center justify-center my-1">
+        <div class="w-full bg-white text-slate-900 rounded-3xl p-5 sm:p-8 shadow-2xl border-4 border-indigo-300/50 flex flex-col sm:flex-row items-center gap-5 relative">
+          <!-- 円形カウントダウン -->
+          <div class="shrink-0 relative w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="10" />
+              <circle id="timer-circle" class="timer-ring" cx="50" cy="50" r="42" fill="none" stroke="#6366f1" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="263.89" stroke-dashoffset="0" />
+            </svg>
+            <span id="timer-text" class="absolute text-2xl sm:text-3xl font-black text-indigo-950">15</span>
+          </div>
+
+          <!-- 問題テキスト -->
+          <div class="flex-1 text-center sm:text-left">
+            <p id="question-text" class="text-xl sm:text-2xl md:text-3xl font-black leading-snug text-slate-900">
+              問題文がここに表示されます
+            </p>
+          </div>
+        </div>
+
+        <!-- フィードバックバナー（正解・不正解・時間切れ） -->
+        <div id="feedback-banner" class="hidden w-full mt-3 px-5 py-3 rounded-2xl font-black text-center text-lg sm:text-xl shadow-lg animate-pop"></div>
+      </div>
+
+      <!-- 4択ボタン（Kahoot風） -->
+      <div id="choices-grid" class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <button type="button" onclick="handleChoiceClick(0)" id="choice-0" class="kahoot-btn btn-red rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 min-h-[76px] sm:min-h-[92px]">
+          <span class="w-11 h-11 shrink-0 rounded-xl bg-black/20 flex items-center justify-center text-2xl font-black">▲</span>
+          <span class="choice-label text-lg sm:text-xl md:text-2xl font-extrabold leading-tight"></span>
+        </button>
+        <button type="button" onclick="handleChoiceClick(1)" id="choice-1" class="kahoot-btn btn-blue rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 min-h-[76px] sm:min-h-[92px]">
+          <span class="w-11 h-11 shrink-0 rounded-xl bg-black/20 flex items-center justify-center text-2xl font-black">◆</span>
+          <span class="choice-label text-lg sm:text-xl md:text-2xl font-extrabold leading-tight"></span>
+        </button>
+        <button type="button" onclick="handleChoiceClick(2)" id="choice-2" class="kahoot-btn btn-yellow rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 min-h-[76px] sm:min-h-[92px]">
+          <span class="w-11 h-11 shrink-0 rounded-xl bg-black/20 flex items-center justify-center text-2xl font-black">●</span>
+          <span class="choice-label text-lg sm:text-xl md:text-2xl font-extrabold leading-tight"></span>
+        </button>
+        <button type="button" onclick="handleChoiceClick(3)" id="choice-3" class="kahoot-btn btn-green rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 min-h-[76px] sm:min-h-[92px]">
+          <span class="w-11 h-11 shrink-0 rounded-xl bg-black/20 flex items-center justify-center text-2xl font-black">■</span>
+          <span class="choice-label text-lg sm:text-xl md:text-2xl font-extrabold leading-tight"></span>
+        </button>
+      </div>
+
+      <!-- 司会コントロール＆次へパネル -->
+      <div id="host-controls" class="w-full pt-1">
+        <!-- チームモード：解答締め切りボタン -->
+        <div id="team-reveal-bar" class="hidden flex justify-center">
+          <button type="button" onclick="revealTeamAnswer()"
+            class="kahoot-btn px-8 py-3.5 rounded-2xl bg-yellow-400 text-indigo-950 font-black text-lg sm:text-xl">
+            🔔 解答を締め切る・正解を見る
+          </button>
+        </div>
+
+        <!-- チームモード：司会用採点パネル -->
+        <div id="team-scoring-panel" class="hidden bg-white/15 backdrop-blur-md border-2 border-yellow-300/70 rounded-2xl p-4 animate-pop">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="font-black text-yellow-300 text-sm sm:text-base">🎯 正解したチームをクリックして選択（複数OK）</span>
+            <button type="button" onclick="applyTeamScoresAndNext()"
+              class="kahoot-btn px-6 py-2.5 rounded-xl bg-emerald-400 text-indigo-950 font-black text-base">
+              得点加算して次の問題へ ▶
+            </button>
+          </div>
+          <div id="team-scoring-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+        </div>
+
+        <!-- ひとりモード：次の問題へボタン -->
+        <div id="solo-next-bar" class="hidden flex justify-center">
+          <button type="button" onclick="nextQuestion()"
+            class="kahoot-btn px-10 py-3.5 rounded-2xl bg-yellow-400 text-indigo-950 font-black text-lg sm:text-xl">
+            次の問題へ ▶
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 結果発表（表彰台）画面 ==================== -->
+    <section id="screen-result" class="hidden w-full max-w-4xl my-auto animate-pop">
+      <div class="text-center mb-6">
+        <div class="text-4xl sm:text-5xl mb-2">🎉🏆🎉</div>
+        <h2 class="text-3xl sm:text-5xl font-black text-yellow-300 drop-shadow-lg">結果発表！</h2>
+      </div>
+
+      <!-- チーム対抗モード結果（表彰台＋全順位） -->
+      <div id="result-team-view" class="hidden space-y-6">
+        <!-- 表彰台（2位・1位・3位） -->
+        <div id="podium-container" class="flex items-end justify-center gap-3 sm:gap-5 pt-6 px-2 min-h-[260px]"></div>
+
+        <!-- 全チーム順位表 -->
+        <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5">
+          <h3 class="text-lg font-extrabold text-cyan-300 mb-3">📊 全チーム最終スコア</h3>
+          <div id="full-team-ranking" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- ひとりモード結果 -->
+      <div id="result-solo-view" class="hidden space-y-6">
+        <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 sm:p-8 text-center">
+          <div class="inline-block px-5 py-1 rounded-full bg-yellow-400 text-indigo-950 font-black text-sm mb-3">FINAL RESULT</div>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-12 my-3">
+            <div>
+              <div class="text-sm text-indigo-200 font-bold">ランク評価</div>
+              <div id="solo-rank-badge" class="text-7xl font-black text-yellow-300 drop-shadow-lg">S</div>
+            </div>
+            <div class="space-y-2 text-left">
+              <div class="text-indigo-200 text-sm font-bold">最終スコア：<span id="solo-final-score" class="text-3xl font-black text-white ml-2">0</span> 点</div>
+              <div class="text-indigo-200 text-sm font-bold">正答率：<span id="solo-accuracy" class="text-2xl font-black text-emerald-300 ml-2">0%</span></div>
+              <div class="text-indigo-200 text-sm font-bold">最大コンボ：<span id="solo-max-combo" class="text-2xl font-black text-orange-300 ml-2">0</span> 連続</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 間違えた問題の復習リスト -->
+        <div id="wrong-review-box" class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5">
+          <h3 class="text-lg font-extrabold text-rose-300 mb-3">📝 間違えた問題の復習リスト</h3>
+          <div id="wrong-review-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- アクションボタン -->
+      <div class="flex flex-wrap justify-center gap-4 mt-7">
+        <button type="button" onclick="restartSameSettings()"
+          class="kahoot-btn px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-indigo-950 font-black text-lg">
+          🔄 もう一回遊ぶ
+        </button>
+        <button type="button" onclick="backToTitle()"
+          class="kahoot-btn px-8 py-4 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-black text-lg border border-white/30">
+          🏠 タイトルに戻る
+        </button>
+      </div>
+    </section>
+
+    <!-- カスタム確認モーダル（alert/confirm代替） -->
+    <div id="quit-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-indigo-950 border-2 border-white/25 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl animate-pop">
+        <h3 class="text-xl font-black text-yellow-300 mb-2">クイズを終了しますか？</h3>
+        <p class="text-sm text-indigo-200 mb-5">現在のスコアはリセットされ、タイトル画面に戻ります。</p>
+        <div class="flex gap-3">
+          <button type="button" onclick="closeQuitModal()" class="flex-1 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 font-bold">続ける</button>
+          <button type="button" onclick="backToTitle()" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 font-black">終了する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 収録問題データ（世界地理50問 ＋ 歴史80問 ＝ 全130問）
+    // 形式: [ジャンル('geo'|'hist'), 問題文, 正解, ダミー1, ダミー2, ダミー3]
+    // =========================================================================
+    const ALL_QUESTIONS = [
+      // -------------------- 世界地理（50問） --------------------
+      ['geo', '地球上の陸地を大きく6つに分けたとき、最も面積が大きい大陸は何か。', 'ユーラシア大陸', 'アフリカ大陸', '北アメリカ大陸', '南アメリカ大陸'],
+      ['geo', '地球上の海洋を大きく3つに分けたとき、最も面積が大きい海洋は何か。', '太平洋', '大西洋', 'インド洋', '北極海'],
+      ['geo', '北極点と南極点を結び、イギリスのロンドンを通る経度0度の線を何というか。', '本初子午線', '赤道', '日付変更線', '標準時子午線'],
+      ['geo', '地球を北半球と南半球に分ける、緯度0度の線を何というか。', '赤道', '本初子午線', '北回帰線', '南回帰線'],
+      ['geo', '日本の標準時子午線は、兵庫県明石市などを通る東経何度の経線か。', '東経135度', '東経120度', '東経140度', '東経180度'],
+      ['geo', '経度が15度違うと、時差は何時間生じるか。', '1時間', '2時間', '30分', '3時間'],
+      ['geo', '世界の陸地を6つの州に分けたとき、日本が属する州は何か。', 'アジア州', 'オセアニア州', 'ヨーロッパ州', 'アフリカ州'],
+      ['geo', '国境が緯線や経線などの直線で引かれている地域が多い州はどこか。', 'アフリカ州', 'アジア州', 'ヨーロッパ州', '南アメリカ州'],
+      ['geo', '世界の中で最も面積が大きい国はどこか。', 'ロシア', 'カナダ', 'アメリカ合衆国', '中国'],
+      ['geo', '熱帯に属し、1年中高温で降水量が多く、密林が広がる気候を何というか。', '熱帯雨林気候', 'サバナ気候', 'ステップ気候', '地中海性気候'],
+      ['geo', '1年中雨がほとんど降らず、昼と夜の気温差が非常に大きい気候帯を何というか。', '乾燥帯', '熱帯', '冷帯', '寒帯'],
+      ['geo', '夏は高温で乾燥し、冬は温暖で雨が多い、地中海沿岸にみられる気候を何というか。', '地中海性気候', '西岸海洋性気候', '温暖湿潤気候', 'サバナ気候'],
+      ['geo', '高緯度に位置するが、暖流と偏西風の影響で冬でも比較的温暖なヨーロッパ北西部の気候は何か。', '西岸海洋性気候', '地中海性気候', '冷帯（亜寒帯）', 'ツンドラ気候'],
+      ['geo', '寒帯のうち、短い夏にだけこけ類などが生える気候を何というか。', 'ツンドラ気候', '氷雪気候', 'ステップ気候', '砂漠気候'],
+      ['geo', '世界三大宗教とは、キリスト教、仏教とあと1つは何か。', 'イスラム教', 'ヒンドゥー教', 'ユダヤ教', '神道'],
+      ['geo', 'イスラム教徒が食べることを禁じられている肉は何か。', '豚肉', '牛肉', '鶏肉', '羊肉'],
+      ['geo', 'アジアの南部から東部にかけて、夏と冬で風向きが変わる風を何というか。', '季節風（モンスーン）', '偏西風', '貿易風', '極東風'],
+      ['geo', '世界最高峰のエベレストがある山脈は何か。', 'ヒマラヤ山脈', 'アルプス山脈', 'アンデス山脈', 'ロッキー山脈'],
+      ['geo', '中国で外国企業を誘致するために、沿岸部に設けられた地域を何というか。', '経済特区', '自由貿易港', '工業団地', 'サンベルト'],
+      ['geo', '中国で人口の急増を抑えるために1979年から長く続けられた政策を何というか。', '一人っ子政策', '白豪主義', '改革開放政策', '文化大革命'],
+      ['geo', '東南アジアの10か国が加盟し、経済協力などを進めている地域機構の略称は何か。', 'ASEAN', 'EU', 'APEC', 'OPEC'],
+      ['geo', 'インドの人口の約8割が信仰している宗教は何か。', 'ヒンドゥー教', 'イスラム教', '仏教', 'キリスト教'],
+      ['geo', 'インドでソフトウェア開発などIT産業が急速に発展している南部の都市はどこか。', 'ベンガルール', 'ムンバイ', 'ニューデリー', 'コルカタ'],
+      ['geo', '西アジアのペルシャ湾沿岸に豊富に埋蔵されている地下資源は何か。', '石油（原油）', '石炭', '鉄鉱石', 'ボーキサイト'],
+      ['geo', 'ヨーロッパのアルプス山脈に源を発し、ドイツなどを流れて北海に注ぐ国際河川は何か。', 'ライン川', 'ドナウ川', 'セーヌ川', 'テムズ川'],
+      ['geo', 'ヨーロッパの北西部沿岸を流れる暖流を何というか。', '北大西洋海流', '黒潮（日本海流）', 'ペルー海流', '親潮（千島海流）'],
+      ['geo', 'ノルウェーの沿岸などにみられる、氷河の浸食によってできた複雑な入り江を何というか。', 'フィヨルド', 'リアス海岸', '三角州', '扇状地'],
+      ['geo', 'ヨーロッパの多くの国が加盟し、政治・経済の統合を進めている組織の略称は何か。', 'EU', 'ASEAN', 'UN', 'NATO'],
+      ['geo', 'EU加盟国のうち、多くの国で導入されている共通通貨を何というか。', 'ユーロ', 'ドル', 'ポンド', 'フラン'],
+      ['geo', '地中海沿岸で盛んな、夏の乾燥に強いオリーブやぶどうなどを栽培する農業を何というか。', '地中海式農業', '混合農業', '酪農', '企業的農業'],
+      ['geo', 'ヨーロッパ中部などで盛んな、農作物の栽培と家畜の飼育を組み合わせた農業を何というか。', '混合農業', '地中海式農業', '焼畑農業', '遊牧'],
+      ['geo', 'アフリカ大陸の北部に広がる、世界最大の砂漠は何か。', 'サハラ砂漠', 'ゴビ砂漠', 'カラハリ砂漠', 'タクラマカン砂漠'],
+      ['geo', 'アフリカ大陸の北東部を流れ、地中海に注ぐ世界最長級の川は何か。', 'ナイル川', 'コンゴ川', 'ニジェール川', 'アマゾン川'],
+      ['geo', 'アフリカなどでみられる、特定の農産物や鉱産資源の輸出に頼る経済を何というか。', 'モノカルチャー経済', '市場経済', '計画経済', '循環型経済'],
+      ['geo', 'アフリカでかつて植民地時代に開かれた、カカオやコーヒーなどを大量生産する大農園は何か。', 'プランテーション', 'アグリビジネス', 'コルホーズ', 'オアシス農業'],
+      ['geo', '南アフリカ共和国で1990年代初めまで続けられていた人種隔離政策を何というか。', 'アパルトヘイト', '白豪主義', '多文化主義', '人種融合政策'],
+      ['geo', 'スマートフォンや電気自動車の製造に不可欠な、アフリカなどに偏在する希少金属を何というか。', 'レアメタル', 'ベースメタル', '鉄鉱石', '天然ガス'],
+      ['geo', '北アメリカ大陸の西部を南北に走る大山脈は何か。', 'ロッキー山脈', 'アパラチア山脈', 'アンデス山脈', 'ヒマラヤ山脈'],
+      ['geo', 'アメリカ合衆国の中央部を南に流れ、メキシコ湾に注ぐ大河は何か。', 'ミシシッピ川', 'コロラド川', 'アマゾン川', 'ライン川'],
+      ['geo', 'アメリカ合衆国の農業で、気候や土壌に適した作物を集中して栽培することを何というか。', '適地適作', '二毛作', '輪作', '促成栽培'],
+      ['geo', 'アメリカ合衆国のカリフォルニア州にあり、世界的なIT企業が集まる地域を何というか。', 'シリコンバレー', 'サンベルト', 'ウォール街', 'デトロイト'],
+      ['geo', 'アメリカ合衆国で北緯37度以南の、先端技術産業などが発展した地域を何というか。', 'サンベルト', 'シリコンバレー', 'グレートプレーンズ', 'コーンベルト'],
+      ['geo', '世界中に工場や販売拠点をおき、国境を越えて活動する大企業を何というか。', '多国籍企業', '国営企業', '中小企業', 'ベンチャー企業'],
+      ['geo', '南アメリカ大陸の西部を南北に走る、世界最長の山脈は何か。', 'アンデス山脈', 'ロッキー山脈', 'ヒマラヤ山脈', 'アルプス山脈'],
+      ['geo', '南アメリカ大陸の北部を流れ、流域に広大な熱帯雨林が広がる世界最大の流域面積をもつ川は何か。', 'アマゾン川', 'ナイル川', 'ミシシッピ川', 'ラプラタ川'],
+      ['geo', 'ブラジルでさとうきびなどを原料として生産され、自動車の燃料として利用されているものは何か。', 'バイオエタノール', 'シェールガス', 'メタンハイドレート', '水素エネルギー'],
+      ['geo', '南アメリカでポルトガル語が公用語となっている国はどこか。', 'ブラジル', 'アルゼンチン', 'ペルー', 'チリ'],
+      ['geo', 'オーストラリアの北東沿岸に広がる、世界最大のサンゴ礁を何というか。', 'グレートバリアリーフ', 'エアーズロック', 'グレートディバイディング山脈', 'フィヨルド'],
+      ['geo', 'オーストラリアの先住民を何というか。', 'アボリジニ', 'マオリ', 'イヌイット', 'インディオ'],
+      ['geo', 'オーストラリアが1970年代まで行っていた、ヨーロッパ系以外の移住を制限する政策を何というか。', '白豪主義', '多文化主義', 'アパルトヘイト', '鎖国政策'],
+
+      // -------------------- 歴史：古代〜江戸中期（80問） --------------------
+      ['hist', '石を打ち欠いて作った、旧石器時代の石器を何というか。', '打製石器', '磨製石器', '青銅器', '鉄器'],
+      ['hist', 'チグリス川とユーフラテス川の流域に栄えた古代文明を何というか。', 'メソポタミア文明', 'エジプト文明', 'インダス文明', '中国文明'],
+      ['hist', 'ナイル川流域に栄え、ピラミッドや太陽暦を残した古代文明を何というか。', 'エジプト文明', 'メソポタミア文明', 'インダス文明', 'ギリシャ文明'],
+      ['hist', 'インダス川流域に栄え、モヘンジョ＝ダロなどの計画都市が残る文明を何というか。', 'インダス文明', 'エジプト文明', 'メソポタミア文明', '中国文明'],
+      ['hist', '黄河流域で栄えた殷の時代に、占いの結果を亀の甲や獣の骨に刻んだ文字を何というか。', '甲骨文字', 'くさび形文字', '象形文字', 'アルファベット'],
+      ['hist', '紀元前3世紀に中国を初めて統一した秦の皇帝はだれか。', '始皇帝', '武帝', '高祖', '煬帝'],
+      ['hist', '縄文時代に作られた、表面に縄目の文様がある黒褐色の土器を何というか。', '縄文土器', '弥生土器', '須恵器', '土師器'],
+      ['hist', '縄文時代の人々が住んでいた、地面を掘りくぼめて柱を立てた住居を何というか。', 'たて穴住居', '高床住居', '寝殿造', '書院造'],
+      ['hist', '縄文時代の人々が食べた貝殻や動物の骨などを捨てた場所を何というか。', '貝塚', '古墳', '環濠集落', '遺跡'],
+      ['hist', '弥生時代に大陸から伝わり、日本列島に広がった農業は何か。', '稲作', '畑作', '牧畜', '果樹栽培'],
+      ['hist', '弥生時代に収穫した稲をネズミや湿気から守るために作られた建物を何というか。', '高床倉庫', 'たて穴住居', '校倉造', '土蔵'],
+      ['hist', '弥生時代の遺跡で、佐賀県にある大規模な環濠集落の遺跡は何か。', '吉野ヶ里遺跡', '三内丸山遺跡', '登呂遺跡', '岩宿遺跡'],
+      ['hist', '3世紀ごろに中国の歴史書『魏志』倭人伝に記された、邪馬台国の女王はだれか。', '卑弥呼', '推古天皇', '持統天皇', '額田王'],
+      ['hist', '古墳時代に作られた、上から見ると鍵穴のような形をした古墳を何というか。', '前方後円墳', '円墳', '方墳', '上円下方墳'],
+      ['hist', '古墳の周囲に並べられた、人や動物、家などの形をした素焼きの焼き物を何というか。', '埴輪（はにわ）', '土偶', '銅鐸', '勾玉'],
+      ['hist', '推古天皇の摂政となり、天皇中心の政治を目指した人物はだれか。', '聖徳太子', '中大兄皇子', '蘇我馬子', '藤原鎌足'],
+      ['hist', '聖徳太子が定めた、家柄にとらわれず才能のある者を役人に登用する制度を何というか。', '冠位十二階', '十七条の憲法', '班田収授法', '公地公民'],
+      ['hist', '聖徳太子が役人の心がまえを示したきまりを何というか。', '十七条の憲法', '大宝律令', '冠位十二階', '御成敗式目'],
+      ['hist', '聖徳太子が中国の進んだ文化や制度を取り入れるために派遣した使節を何というか。', '遣隋使', '遣唐使', '朝鮮通信使', '遣欧少年使節'],
+      ['hist', '645年、中大兄皇子と中臣鎌足が蘇我氏を倒して始めた政治改革を何というか。', '大化の改新', '壬申の乱', '建武の新政', '享保の改革'],
+      ['hist', '大化の改新で定められた、土地と人民をすべて国のものとする原則を何というか。', '公地公民', '班田収授', '墾田永年私財法', '兵農分離'],
+      ['hist', '672年、天智天皇の死後に皇位継承をめぐって起きた内乱を何というか。', '壬申の乱', '白村江の戦い', '承久の乱', '応仁の乱'],
+      ['hist', '701年に完成した、律令国家の基本となる法律を何というか。', '大宝律令', '十七条の憲法', '御成敗式目', '武家諸法度'],
+      ['hist', '710年に唐の長安にならって造られた都はどこか。', '平城京', '平安京', '藤原京', '長岡京'],
+      ['hist', '6歳以上のすべての人々に口分田を与え、死後に国へ返させる制度を何というか。', '班田収授法', '墾田永年私財法', '三世一身法', '太閤検地'],
+      ['hist', '律令国家の税のうち、収穫した稲の約3％を納める税を何というか。', '租', '調', '庸', '雑徭'],
+      ['hist', '743年、新しく開墾した土地の永久私有を認めた法律を何というか。', '墾田永年私財法', '三世一身法', '班田収授法', '徳政令'],
+      ['hist', '仏教の力で国を守ろうと考え、奈良に東大寺の大仏を造らせた天皇はだれか。', '聖武天皇', '桓武天皇', '天武天皇', '天智天皇'],
+      ['hist', '奈良時代に栄えた、唐の影響を強く受けた国際色豊かな文化を何というか。', '天平文化', '飛鳥文化', '国風文化', '東山文化'],
+      ['hist', '奈良時代に編集された、現存する日本最古の和歌集は何か。', '万葉集', '古今和歌集', '新古今和歌集', '古事記'],
+      ['hist', '794年、桓武天皇が都を移した場所はどこか。', '平安京', '平城京', '藤原京', '鎌倉'],
+      ['hist', '桓武天皇によって征夷大将軍に任命され、東北地方の蝦夷を討った人物はだれか。', '坂上田村麻呂', '源頼朝', '平将門', '藤原純友'],
+      ['hist', '平安時代初期に天台宗を開き、比叡山に延暦寺を建てた僧はだれか。', '最澄', '空海', '鑑真', '行基'],
+      ['hist', '平安時代初期に真言宗を開き、高野山に金剛峯寺を建てた僧はだれか。', '空海', '最澄', '法然', '親鸞'],
+      ['hist', '894年に菅原道真の提案によって停止された、唐への使節派遣を何というか。', '遣唐使', '遣隋使', '勘合貿易', '日宋貿易'],
+      ['hist', '藤原氏が天皇の幼いときは摂政、成人後は関白となって実権を握った政治を何というか。', '摂関政治', '院政', '執権政治', '幕藩体制'],
+      ['hist', '摂関政治の全盛期を築き、娘たちを天皇のきさきにした藤原氏の人物はだれか。', '藤原道長', '藤原頼通', '藤原鎌足', '藤原不比等'],
+      ['hist', '10世紀ごろから発達した、日本の風土や生活に合った優雅な文化を何というか。', '国風文化', '天平文化', '北山文化', '元禄文化'],
+      ['hist', '国風文化の代表的な作品で、紫式部が書いた長編物語は何か。', '源氏物語', '枕草子', '竹取物語', '平家物語'],
+      ['hist', '1086年、白河上皇が天皇の位を譲ったあとも政治の実権を握った政治を何というか。', '院政', '摂関政治', '親政', '執権政治'],
+      ['hist', '武士として初めて太政大臣となり、日宋貿易を進めた人物はだれか。', '平清盛', '源頼朝', '源義経', '北条時政'],
+      ['hist', '1185年に源氏が平氏を滅ぼした、現在の山口県沖での戦いを何というか。', '壇ノ浦の戦い', '一の谷の戦い', '屋島の戦い', '関ヶ原の戦い'],
+      ['hist', '1192年に征夷大将軍となり、鎌倉幕府を開いた人物はだれか。', '源頼朝', '源義経', '足利尊氏', '徳川家康'],
+      ['hist', '鎌倉幕府と御家人の間で、将軍が領地を保護し、御家人が命がけで戦う主従関係を何というか。', '御恩と奉公', '公地公民', '兵農分離', '下剋上'],
+      ['hist', '鎌倉幕府で、荘園や公領ごとに置かれ、年貢の取り立てや土地の管理を行った役職を何というか。', '地頭', '守護', '執権', '管領'],
+      ['hist', '1221年、後鳥羽上皇が鎌倉幕府を倒そうとして起こした戦乱を何というか。', '承久の乱', '保元の乱', '平治の乱', '応仁の乱'],
+      ['hist', '1232年、執権の北条泰時が定めた、武家社会で最初の法律を何というか。', '御成敗式目', '大宝律令', '武家諸法度', '公事方御定書'],
+      ['hist', '1274年と1281年の2度にわたり、モンゴル帝国（元）が日本に攻めてきた事件を何というか。', '元寇', '白村江の戦い', '刀伊の入寇', '朝鮮出兵'],
+      ['hist', '鎌倉時代に法然が開き、「南無阿弥陀仏」と唱えれば救われると説いた仏教の宗派は何か。', '浄土宗', '浄土真宗', '日蓮宗', '臨済宗'],
+      ['hist', '鎌倉時代に栄西や道元が中国から伝えた、座禅によって悟りを開く仏教の宗派をまとめて何というか。', '禅宗', '浄土宗', '真言宗', '天台宗'],
+      ['hist', '1333年に鎌倉幕府を滅ぼし、天皇中心の「建武の新政」を行った天皇はだれか。', '後醍醐天皇', '後鳥羽上皇', '白河上皇', '桓武天皇'],
+      ['hist', '1338年に征夷大将軍となり、京都に室町幕府を開いた人物はだれか。', '足利尊氏', '足利義満', '足利義政', '楠木正成'],
+      ['hist', '室町幕府の3代将軍で、南北朝を統一し、京都に金閣を建てた人物はだれか。', '足利義満', '足利尊氏', '足利義政', '足利義昭'],
+      ['hist', '足利義満が始めた、海賊（倭寇）と区別するために勘合を用いた中国との貿易を何というか。', '勘合貿易', '日宋貿易', '南蛮貿易', '朱印船貿易'],
+      ['hist', '1467年に8代将軍足利義政の跡継ぎ問題などから京都で始まった大乱を何というか。', '応仁の乱', '承久の乱', '壬申の乱', '島原・天草一揆'],
+      ['hist', '応仁の乱のあと、実力のある下の者が上の者を倒してのし上がる風潮を何というか。', '下剋上', '御恩と奉公', '兵農分離', '尊王攘夷'],
+      ['hist', '足利義政が京都に建てた銀閣に代表される、わび・さびを重んじた文化を何というか。', '東山文化', '北山文化', '桃山文化', '元禄文化'],
+      ['hist', '室町時代に京都や奈良などの商工業者が、朝廷や寺社を後ろ盾にして作った同業者組合を何というか。', '座', '株仲間', '惣', '五人組'],
+      ['hist', '室町時代に農民が借金の帳消し（徳政）を求めて起こした一揆を何というか。', '土一揆', '一向一揆', '百姓一揆', '打ちこわし'],
+      ['hist', '室町時代に沖縄本島を中心に栄え、東アジアの中継貿易を行った王国を何というか。', '琉球王国', '高麗', '朝鮮国', 'アイヌモシリ'],
+      ['hist', '1543年、ポルトガル人が種子島に漂着して日本に伝えた武器は何か。', '鉄砲', '大砲', '日本刀', '弓矢'],
+      ['hist', '1549年、鹿児島に上陸して日本にキリスト教を伝えたイエズス会の宣教師はだれか。', 'フランシスコ＝ザビエル', 'ルイス＝フロイス', 'マテオ＝リッチ', 'マルコ＝ポーロ'],
+      ['hist', '織田信長が1575年の長篠の戦いで鉄砲隊を用いて破った戦国大名はだれか。', '武田勝頼', '今川義元', '上杉謙信', '毛利元就'],
+      ['hist', '織田信長が安土城下などで商業を発展させるため、座の特権を廃止し関所をなくした政策は何か。', '楽市・楽座', '太閤検地', '刀狩', '株仲間解散'],
+      ['hist', '1582年、明智光秀が京都で織田信長を襲って自害させた事件を何というか。', '本能寺の変', '関ヶ原の戦い', '桶狭間の戦い', '大坂の陣'],
+      ['hist', '豊臣秀吉が全国の土地の面積や収穫高を同じ基準で調べた政策を何というか。', '太閤検地', '刀狩', '班田収授法', '地租改正'],
+      ['hist', '豊臣秀吉が農民から武器を取り上げ、兵農分離を進めた法令を何というか。', '刀狩', '楽市・楽座', '武家諸法度', '生類憐れみの令'],
+      ['hist', '安土桃山時代にわび茶を大成させた堺の商人はだれか。', '千利休', '狩野永徳', '出雲阿国', '雪舟'],
+      ['hist', '1600年、徳川家康の東軍と石田三成の西軍が戦った天下分け目の戦いを何というか。', '関ヶ原の戦い', '長篠の戦い', '大坂夏の陣', '桶狭間の戦い'],
+      ['hist', '江戸幕府が全国の大名を統制するために制定した法律を何というか。', '武家諸法度', '禁中並公家諸法度', '御成敗式目', '公事方御定書'],
+      ['hist', '3代将軍徳川家光が制度化した、大名に1年おきに江戸と領地を往復させる仕組みを何というか。', '参勤交代', '五人組', '鎖国', '関所'],
+      ['hist', '1637年に九州でキリスト教徒の農民らが起こした大規模な反乱を何というか。', '島原・天草一揆', '加賀の一向一揆', '正長の土一揆', '大塩平八郎の乱'],
+      ['hist', '鎖国中に長崎の出島で日本と貿易を許されたヨーロッパの国はどこか。', 'オランダ', 'ポルトガル', 'スペイン', 'イギリス'],
+      ['hist', '鎖国中に将軍の代替わりごとに日本へ派遣された、朝鮮からの使節を何というか。', '朝鮮通信使', '遣唐使', '遣隋使', '琉球使節'],
+      ['hist', '江戸時代に農村で5戸ずつ組を作り、年貢の納入や犯罪防止に連帯責任を負わせた制度は何か。', '五人組', '惣', '座', '株仲間'],
+      ['hist', '5代将軍徳川綱吉が出した、極端な動物愛護の法令を何というか。', '生類憐れみの令', '武家諸法度', '刀狩令', '慶安のお触書'],
+      ['hist', '17世紀末から18世紀初めにかけて、京都や大坂の町人を中心に栄えた文化を何というか。', '元禄文化', '化政文化', '桃山文化', '東山文化'],
+      ['hist', '元禄文化の代表的な俳人で、『奥の細道』を著した人物はだれか。', '松尾芭蕉', '井原西鶴', '近松門左衛門', '与謝蕪村'],
+      ['hist', '8代将軍徳川吉宗が行った、幕府の財政を立て直すための政治改革を何というか。', '享保の改革', '寛政の改革', '天保の改革', '正徳の治'],
+      ['hist', '享保の改革で、裁判の公平をはかるために定められた基準を何というか。', '公事方御定書', '御成敗式目', '武家諸法度', '目安箱']
+    ];
+
+    // =========================================================================
+    // 2. Web Audio API 効果音エンジン（外部音声ファイル不要）
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.thinkInterval = null;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playTone(freq, duration, type = 'sine', volume = 0.15, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+        gain.gain.setValueAtTime(volume, this.ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(this.ctx.currentTime + delay);
+        osc.stop(this.ctx.currentTime + delay + duration);
+      }
+      startThinking() {
+        this.stopThinking();
+        if (!this.enabled) return;
+        const notes = [330, 392, 440, 392, 330, 294, 330, 392];
+        let step = 0;
+        this.thinkInterval = setInterval(() => {
+          if (!this.enabled) return;
+          this.playTone(notes[step % notes.length], 0.12, 'triangle', 0.06);
+          step++;
+        }, 420);
+      }
+      stopThinking() {
+        if (this.thinkInterval) {
+          clearInterval(this.thinkInterval);
+          this.thinkInterval = null;
+        }
+      }
+      tick() {
+        this.playTone(880, 0.09, 'square', 0.1);
+      }
+      correct() {
+        this.playTone(659.25, 0.14, 'sine', 0.2, 0);     // E5
+        this.playTone(880.00, 0.28, 'sine', 0.22, 0.11); // A5
+      }
+      wrong() {
+        this.playTone(185, 0.22, 'sawtooth', 0.16, 0);
+        this.playTone(155, 0.35, 'sawtooth', 0.16, 0.18);
+      }
+      reveal() {
+        this.playTone(523.25, 0.12, 'triangle', 0.18, 0);
+        this.playTone(659.25, 0.12, 'triangle', 0.18, 0.09);
+        this.playTone(783.99, 0.28, 'triangle', 0.2, 0.18);
+      }
+      fanfare() {
+        const seq = [
+          [523.25, 0.15, 0],
+          [659.25, 0.15, 0.14],
+          [783.99, 0.15, 0.28],
+          [1046.5, 0.45, 0.42]
+        ];
+        seq.forEach(([f, d, t]) => this.playTone(f, d, 'triangle', 0.22, t));
+      }
+    }
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 3. アプリ状態管理
+    // =========================================================================
+    const TEAM_COLORS = [
+      'from-rose-500 to-red-600',
+      'from-blue-500 to-indigo-600',
+      'from-amber-400 to-orange-500',
+      'from-emerald-500 to-green-600',
+      'from-purple-500 to-fuchsia-600',
+      'from-cyan-500 to-teal-600'
+    ];
+
+    const state = {
+      mode: 'team',      // 'team' | 'solo'
+      genre: 'mix',      // 'geo' | 'hist' | 'mix'
+      count: 10,         // 10 | 20 | 30 | 999
+      timeLimit: 15,     // 10 | 15 | 20 | 30
+      teams: [
+        { name: 'チームA', score: 0 },
+        { name: 'チームB', score: 0 },
+        { name: 'チームC', score: 0 }
+      ],
+      questions: [],
+      currentIndex: 0,
+      currentChoices: [],
+      correctChoiceIdx: 0,
+      timerId: null,
+      timeLeft: 15,
+      answered: false,
+      selectedScoringTeams: new Set(),
+      // ひとりモード用
+      soloScore: 0,
+      soloCorrectCount: 0,
+      soloCombo: 0,
+      soloMaxCombo: 0,
+      wrongList: []
+    };
+
+    // =========================================================================
+    // 4. スタート画面の操作関数
+    // =========================================================================
+    function renderTeamInputs() {
+      const container = document.getElementById('team-inputs');
+      container.innerHTML = '';
+      state.teams.forEach((team, idx) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center gap-2 bg-white/10 rounded-xl px-3 py-2 border border-white/15';
+        div.innerHTML = `
+          <span class="w-4 h-4 rounded-full bg-gradient-to-br ${TEAM_COLORS[idx % TEAM_COLORS.length]} shrink-0"></span>
+          <input type="text" value="${escapeHtml(team.name)}" maxlength="12"
+            oninput="updateTeamName(${idx}, this.value)"
+            class="w-full bg-transparent text-white font-bold text-sm focus:outline-none placeholder-indigo-300"
+            placeholder="チーム名" />
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function updateTeamName(idx, val) {
+      state.teams[idx].name = val.trim() || `チーム${idx + 1}`;
+    }
+
+    function addTeam() {
+      if (state.teams.length >= 6) return;
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      state.teams.push({ name: `チーム${letters[state.teams.length]}`, score: 0 });
+      renderTeamInputs();
+    }
+
+    function removeTeam() {
+      if (state.teams.length <= 2) return;
+      state.teams.pop();
+      renderTeamInputs();
+    }
+
+    function selectMode(mode) {
+      state.mode = mode;
+      const teamBtn = document.getElementById('mode-team-btn');
+      const soloBtn = document.getElementById('mode-solo-btn');
+      const teamPanel = document.getElementById('team-setup-panel');
+
+      if (mode === 'team') {
+        teamBtn.className = 'mode-card text-left p-4 rounded-2xl border-2 transition-all bg-indigo-600/80 border-yellow-300 shadow-lg';
+        soloBtn.className = 'mode-card text-left p-4 rounded-2xl border-2 transition-all bg-white/5 border-white/20 hover:bg-white/10';
+        teamPanel.classList.remove('hidden');
+      } else {
+        soloBtn.className = 'mode-card text-left p-4 rounded-2xl border-2 transition-all bg-indigo-600/80 border-yellow-300 shadow-lg';
+        teamBtn.className = 'mode-card text-left p-4 rounded-2xl border-2 transition-all bg-white/5 border-white/20 hover:bg-white/10';
+        teamPanel.classList.add('hidden');
+      }
+    }
+
+    function selectGenre(genre) {
+      state.genre = genre;
+      document.querySelectorAll('.genre-btn').forEach(btn => {
+        const active = btn.dataset.genre === genre;
+        btn.className = `genre-btn px-3.5 py-2.5 rounded-xl font-bold text-sm text-left border-2 transition ${
+          active ? 'bg-indigo-600 border-yellow-300 shadow' : 'bg-white/10 border-white/20 hover:bg-white/15'
+        }`;
+      });
+    }
+
+    function selectCount(count) {
+      state.count = count;
+      document.querySelectorAll('.count-btn').forEach(btn => {
+        const active = Number(btn.dataset.count) === count;
+        btn.className = `count-btn py-2.5 rounded-xl font-extrabold text-sm border-2 transition ${
+          active ? 'bg-indigo-600 border-yellow-300 shadow' : 'bg-white/10 border-white/20 hover:bg-white/15'
+        }`;
+      });
+    }
+
+    function selectTime(sec) {
+      state.timeLimit = sec;
+      document.querySelectorAll('.time-btn').forEach(btn => {
+        const active = Number(btn.dataset.time) === sec;
+        btn.className = `time-btn py-2 rounded-xl font-extrabold text-sm border-2 transition ${
+          active ? 'bg-indigo-600 border-yellow-300 shadow' : 'bg-white/10 border-white/20 hover:bg-white/15'
+        }`;
+      });
+    }
+
+    function toggleSound() {
+      sfx.enabled = !sfx.enabled;
+      if (!sfx.enabled) sfx.stopThinking();
+      document.getElementById('sound-icon').textContent = sfx.enabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = sfx.enabled ? '効果音：ON' : '効果音：OFF';
+      document.getElementById('quiz-sound-btn').textContent = sfx.enabled ? '🔊 音ON' : '🔇 音OFF';
+      const btn = document.getElementById('sound-toggle-btn');
+      btn.className = sfx.enabled
+        ? 'w-full py-2 px-3 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 border border-emerald-300/50 font-bold text-sm flex items-center justify-center gap-2 transition'
+        : 'w-full py-2 px-3 rounded-xl bg-slate-600/80 hover:bg-slate-600 border border-slate-400/50 font-bold text-sm flex items-center justify-center gap-2 transition';
+    }
+
+    // =========================================================================
+    // 5. クイズ開始・出題ロジック
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startQuiz() {
+      sfx.init();
+      stopConfetti();
+
+      // 問題プール作成
+      let pool = ALL_QUESTIONS;
+      if (state.genre === 'geo') pool = ALL_QUESTIONS.filter(q => q[0] === 'geo');
+      if (state.genre === 'hist') pool = ALL_QUESTIONS.filter(q => q[0] === 'hist');
+
+      const shuffled = shuffleArray(pool);
+      const limit = Math.min(state.count, shuffled.length);
+      state.questions = shuffled.slice(0, limit);
+      state.currentIndex = 0;
+
+      // スコア初期化
+      state.teams.forEach(t => t.score = 0);
+      state.soloScore = 0;
+      state.soloCorrectCount = 0;
+      state.soloCombo = 0;
+      state.soloMaxCombo = 0;
+      state.wrongList = [];
+
+      // 画面切替
+      showScreen('quiz');
+      document.getElementById('solo-hud').classList.toggle('hidden', state.mode !== 'solo');
+      document.getElementById('team-scoreboard-bar').classList.toggle('hidden', state.mode !== 'team');
+
+      updateSoloHud();
+      renderTeamScoreboardBar();
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      clearInterval(state.timerId);
+      sfx.stopThinking();
+
+      const q = state.questions[state.currentIndex];
+      const [genre, text, correct, d1, d2, d3] = q;
+
+      state.answered = false;
+      state.timeLeft = state.timeLimit;
+      state.selectedScoringTeams.clear();
+
+      // ヘッダー更新
+      document.getElementById('q-counter').textContent = `${state.currentIndex + 1} / ${state.questions.length}`;
+      const badge = document.getElementById('q-genre-badge');
+      badge.textContent = genre === 'geo' ? '🌍 世界地理' : '🏯 歴史（古代〜江戸中期）';
+      badge.className = genre === 'geo'
+        ? 'px-3 py-1 rounded-full text-xs font-extrabold bg-cyan-500/30 border border-cyan-300/60 text-cyan-100'
+        : 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/30 border border-amber-300/60 text-amber-100';
+
+      document.getElementById('question-text').textContent = text;
+
+      // 選択肢をシャッフルして配置
+      const choices = shuffleArray([
+        { text: correct, isCorrect: true },
+        { text: d1, isCorrect: false },
+        { text: d2, isCorrect: false },
+        { text: d3, isCorrect: false }
+      ]);
+      state.currentChoices = choices;
+      state.correctChoiceIdx = choices.findIndex(c => c.isCorrect);
+
+      choices.forEach((c, i) => {
+        const btn = document.getElementById(`choice-${i}`);
+        btn.querySelector('.choice-label').textContent = c.text;
+        btn.disabled = (state.mode === 'team'); // チームモードは司会ボタンで正解公開
+        btn.classList.remove('correct-highlight', 'dimmed-choice');
+      });
+
+      // UIリセット
+      document.getElementById('feedback-banner').classList.add('hidden');
+      document.getElementById('team-scoring-panel').classList.add('hidden');
+      document.getElementById('solo-next-bar').classList.add('hidden');
+      document.getElementById('team-reveal-bar').classList.toggle('hidden', state.mode !== 'team');
+
+      // タイマー開始
+      updateTimerVisuals();
+      sfx.startThinking();
+
+      const startTime = Date.now();
+      let lastWholeSec = state.timeLimit;
+
+      state.timerId = setInterval(() => {
+        const elapsed = (Date.now() - startTime) / 1000;
+        state.timeLeft = Math.max(0, state.timeLimit - elapsed);
+        updateTimerVisuals();
+
+        const wholeSec = Math.ceil(state.timeLeft);
+        if (wholeSec < lastWholeSec && wholeSec <= 3 && wholeSec > 0) {
+          sfx.tick();
+        }
+        lastWholeSec = wholeSec;
+
+        if (state.timeLeft <= 0) {
+          clearInterval(state.timerId);
+          sfx.stopThinking();
+          handleTimeUp();
+        }
+      }, 60);
+    }
+
+    function updateTimerVisuals() {
+      const ratio = state.timeLeft / state.timeLimit;
+      const circumference = 263.89;
+      const circle = document.getElementById('timer-circle');
+      circle.style.strokeDashoffset = circumference * (1 - ratio);
+      circle.style.stroke = ratio > 0.4 ? '#6366f1' : ratio > 0.2 ? '#f59e0b' : '#ef4444';
+
+      document.getElementById('timer-text').textContent = Math.ceil(state.timeLeft);
+      document.getElementById('time-progress-bar').style.width = `${ratio * 100}%`;
+    }
+
+    // =========================================================================
+    // 6. 解答判定（ひとりモード / チームモード）
+    // =========================================================================
+    function handleChoiceClick(idx) {
+      if (state.mode !== 'solo' || state.answered) return;
+      state.answered = true;
+      clearInterval(state.timerId);
+      sfx.stopThinking();
+
+      const isCorrect = (idx === state.correctChoiceIdx);
+      highlightCorrectAnswer();
+
+      const banner = document.getElementById('feedback-banner');
+      banner.classList.remove('hidden');
+
+      if (isCorrect) {
+        sfx.correct();
+        state.soloCorrectCount++;
+        state.soloCombo++;
+        if (state.soloCombo > state.soloMaxCombo) state.soloMaxCombo = state.soloCombo;
+
+        // スピードボーナス計算（基本500点 ＋ 残り時間割合×500点 ＝ 最大1000点）
+        const speedBonus = Math.round(500 + (state.timeLeft / state.timeLimit) * 500);
+        const comboBonus = state.soloCombo >= 3 ? (state.soloCombo - 2) * 50 : 0;
+        const gained = speedBonus + comboBonus;
+        state.soloScore += gained;
+
+        banner.className = 'w-full mt-3 px-5 py-3 rounded-2xl font-black text-center text-lg sm:text-xl shadow-lg animate-pop bg-emerald-500 text-white';
+        banner.textContent = `⭕ 正解！ ＋${gained}点 ${comboBonus > 0 ? `（🔥${state.soloCombo}連続コンボボーナス込み！）` : ''}`;
+      } else {
+        sfx.wrong();
+        state.soloCombo = 0;
+        recordWrongQuestion();
+        banner.className = 'w-full mt-3 px-5 py-3 rounded-2xl font-black text-center text-lg sm:text-xl shadow-lg animate-pop bg-rose-600 text-white';
+        banner.textContent = `❌ ざんねん！ 正解は「${state.currentChoices[state.correctChoiceIdx].text}」`;
+      }
+
+      updateSoloHud();
+      document.getElementById('solo-next-bar').classList.remove('hidden');
+    }
+
+    function handleTimeUp() {
+      if (state.answered) return;
+      if (state.mode === 'solo') {
+        state.answered = true;
+        state.soloCombo = 0;
+        sfx.wrong();
+        highlightCorrectAnswer();
+        recordWrongQuestion();
+        updateSoloHud();
+
+        const banner = document.getElementById('feedback-banner');
+        banner.classList.remove('hidden');
+        banner.className = 'w-full mt-3 px-5 py-3 rounded-2xl font-black text-center text-lg sm:text-xl shadow-lg animate-pop bg-amber-500 text-indigo-950';
+        banner.textContent = `⏰ 時間切れ！ 正解は「${state.currentChoices[state.correctChoiceIdx].text}」`;
+        document.getElementById('solo-next-bar').classList.remove('hidden');
+      } else {
+        revealTeamAnswer(true);
+      }
+    }
+
+    function revealTeamAnswer(isTimeUp = false) {
+      if (state.answered) return;
+      state.answered = true;
+      clearInterval(state.timerId);
+      sfx.stopThinking();
+      sfx.reveal();
+
+      highlightCorrectAnswer();
+      document.getElementById('team-reveal-bar').classList.add('hidden');
+
+      const banner = document.getElementById('feedback-banner');
+      banner.classList.remove('hidden');
+      banner.className = 'w-full mt-3 px-5 py-3 rounded-2xl font-black text-center text-lg sm:text-xl shadow-lg animate-pop bg-yellow-400 text-indigo-950';
+      banner.textContent = `${isTimeUp ? '⏰ 時間切れ！ ' : '✨ '}正解は「${state.currentChoices[state.correctChoiceIdx].text}」`;
+
+      renderTeamScoringCards();
+      document.getElementById('team-scoring-panel').classList.remove('hidden');
+    }
+
+    function highlightCorrectAnswer() {
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`choice-${i}`);
+        btn.disabled = true;
+        if (i === state.correctChoiceIdx) {
+          btn.classList.add('correct-highlight');
+        } else {
+          btn.classList.add('dimmed-choice');
+        }
+      }
+    }
+
+    function recordWrongQuestion() {
+      const q = state.questions[state.currentIndex];
+      state.wrongList.push({ question: q[1], answer: q[2] });
+    }
+
+    function updateSoloHud() {
+      document.getElementById('solo-score-display').textContent = state.soloScore.toLocaleString();
+      const comboBadge = document.getElementById('solo-combo-badge');
+      if (state.soloCombo >= 2) {
+        comboBadge.classList.remove('hidden');
+        comboBadge.textContent = `🔥 ${state.soloCombo}連続正解!`;
+      } else {
+        comboBadge.classList.add('hidden');
+      }
+    }
+
+    // チーム用リアルタイム順位バー
+    function renderTeamScoreboardBar() {
+      const bar = document.getElementById('team-scoreboard-bar');
+      bar.innerHTML = '';
+      const sorted = state.teams
+        .map((t, idx) => ({ ...t, idx }))
+        .sort((a, b) => b.score - a.score);
+
+      sorted.forEach((team, rank) => {
+        const card = document.createElement('div');
+        card.className = `rounded-xl px-3 py-2 bg-gradient-to-r ${TEAM_COLORS[team.idx % TEAM_COLORS.length]} shadow flex items-center justify-between gap-2`;
+        card.innerHTML = `
+          <div class="truncate">
+            <span class="text-xs font-black bg-black/25 px-1.5 py-0.5 rounded mr-1">${rank + 1}位</span>
+            <span class="font-extrabold text-sm">${escapeHtml(team.name)}</span>
+          </div>
+          <span class="font-black text-base shrink-0">${team.score}</span>
+        `;
+        bar.appendChild(card);
+      });
+    }
+
+    // 司会用採点カード
+    function renderTeamScoringCards() {
+      const container = document.getElementById('team-scoring-cards');
+      container.innerHTML = '';
+      state.teams.forEach((team, idx) => {
+        const selected = state.selectedScoringTeams.has(idx);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleTeamScoring(idx);
+        btn.className = `p-3 rounded-xl border-2 font-extrabold text-center transition-all ${
+          selected
+            ? 'bg-emerald-500 border-yellow-300 text-white scale-105 shadow-lg'
+            : 'bg-white/10 border-white/25 text-indigo-100 hover:bg-white/20'
+        }`;
+        btn.innerHTML = `
+          <div class="text-sm truncate">${escapeHtml(team.name)}</div>
+          <div class="text-xs mt-1 ${selected ? 'text-yellow-200 font-black' : 'text-indigo-300'}">
+            ${selected ? '✔ ＋100点 選択中' : 'クリックで＋100点'}
+          </div>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleTeamScoring(idx) {
+      if (state.selectedScoringTeams.has(idx)) {
+        state.selectedScoringTeams.delete(idx);
+      } else {
+        state.selectedScoringTeams.add(idx);
+        sfx.playTone(700, 0.08, 'sine', 0.12);
+      }
+      renderTeamScoringCards();
+    }
+
+    function applyTeamScoresAndNext() {
+      state.selectedScoringTeams.forEach(idx => {
+        state.teams[idx].score += 100;
+      });
+      renderTeamScoreboardBar();
+      nextQuestion();
+    }
+
+    function nextQuestion() {
+      state.currentIndex++;
+      if (state.currentIndex >= state.questions.length) {
+        showResults();
+      } else {
+        loadQuestion();
+      }
+    }
+
+    // =========================================================================
+    // 7. 結果発表画面（表彰台・紙吹雪・復習リスト）
+    // =========================================================================
+    function showResults() {
+      clearInterval(state.timerId);
+      sfx.stopThinking();
+      sfx.fanfare();
+      showScreen('result');
+      startConfetti();
+
+      const teamView = document.getElementById('result-team-view');
+      const soloView = document.getElementById('result-solo-view');
+
+      if (state.mode === 'team') {
+        teamView.classList.remove('hidden');
+        soloView.classList.add('hidden');
+        renderTeamResults();
+      } else {
+        teamView.classList.add('hidden');
+        soloView.classList.remove('hidden');
+        renderSoloResults();
+      }
+    }
+
+    function renderTeamResults() {
+      const sorted = state.teams
+        .map((t, idx) => ({ ...t, idx }))
+        .sort((a, b) => b.score - a.score);
+
+      // 表彰台（2位・1位・3位の並び）
+      const podiumOrder = [
+        { rank: 2, data: sorted[1], h: 'h-32 sm:h-36', cls: 'podium-2 bg-gradient-to-b from-slate-300 to-slate-500 text-slate-950', medal: '🥈' },
+        { rank: 1, data: sorted[0], h: 'h-44 sm:h-52', cls: 'podium-1 bg-gradient-to-b from-yellow-300 to-amber-500 text-indigo-950', medal: '👑' },
+        { rank: 3, data: sorted[2], h: 'h-24 sm:h-28', cls: 'podium-3 bg-gradient-to-b from-amber-600 to-orange-800 text-white', medal: '🥉' }
+      ];
+
+      const podium = document.getElementById('podium-container');
+      podium.innerHTML = '';
+      podiumOrder.forEach(item => {
+        if (!item.data) return;
+        const col = document.createElement('div');
+        col.className = 'flex flex-col items-center w-1/3 max-w-[200px]';
+        col.innerHTML = `
+          <div class="text-3xl sm:text-4xl mb-1">${item.medal}</div>
+          <div class="font-black text-base sm:text-xl text-center truncate w-full mb-1">${escapeHtml(item.data.name)}</div>
+          <div class="text-sm font-extrabold text-yellow-300 mb-2">${item.data.score} 点</div>
+          <div class="w-full ${item.h} ${item.cls} rounded-t-2xl shadow-2xl flex items-start justify-center pt-3 font-black text-2xl sm:text-3xl border-t-4 border-white/40">
+            ${item.rank}位
+          </div>
+        `;
+        podium.appendChild(col);
+      });
+
+      // 全順位リスト
+      const list = document.getElementById('full-team-ranking');
+      list.innerHTML = '';
+      sorted.forEach((team, i) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-white/10 rounded-xl px-4 py-2.5 border border-white/10';
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-full bg-indigo-900 flex items-center justify-center font-black text-yellow-300">${i + 1}</span>
+            <span class="font-extrabold text-base sm:text-lg">${escapeHtml(team.name)}</span>
+          </div>
+          <span class="font-black text-xl text-yellow-300">${team.score} 点</span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderSoloResults() {
+      const total = state.questions.length;
+      const accuracy = Math.round((state.soloCorrectCount / total) * 100);
+      const rank = accuracy >= 90 ? 'S' : accuracy >= 75 ? 'A' : accuracy >= 55 ? 'B' : 'C';
+
+      document.getElementById('solo-rank-badge').textContent = rank;
+      document.getElementById('solo-final-score').textContent = state.soloScore.toLocaleString();
+      document.getElementById('solo-accuracy').textContent = `${accuracy}%（${state.soloCorrectCount} / ${total}問）`;
+      document.getElementById('solo-max-combo').textContent = state.soloMaxCombo;
+
+      const reviewBox = document.getElementById('wrong-review-box');
+      const reviewList = document.getElementById('wrong-review-list');
+      reviewList.innerHTML = '';
+
+      if (state.wrongList.length === 0) {
+        reviewBox.classList.add('hidden');
+      } else {
+        reviewBox.classList.remove('hidden');
+        state.wrongList.forEach((item, i) => {
+          const div = document.createElement('div');
+          div.className = 'bg-black/25 rounded-xl p-3 border border-white/10';
+          div.innerHTML = `
+            <div class="text-sm font-bold text-indigo-100">Q. ${escapeHtml(item.question)}</div>
+            <div class="text-sm font-black text-emerald-300 mt-1">▶ 正解：${escapeHtml(item.answer)}</div>
+          `;
+          reviewList.appendChild(div);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 8. 画面遷移・モーダル・ユーティリティ
+    // =========================================================================
+    function showScreen(name) {
+      ['start', 'quiz', 'result'].forEach(s => {
+        document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+      });
+    }
+
+    function confirmQuit() {
+      document.getElementById('quit-modal').classList.remove('hidden');
+    }
+
+    function closeQuitModal() {
+      document.getElementById('quit-modal').classList.add('hidden');
+    }
+
+    function backToTitle() {
+      closeQuitModal();
+      clearInterval(state.timerId);
+      sfx.stopThinking();
+      stopConfetti();
+      showScreen('start');
+    }
+
+    function restartSameSettings() {
+      startQuiz();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 9. 紙吹雪（Confetti）アニメーション
+    // =========================================================================
+    let confettiAnimId = null;
+    function startConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#fde047', '#f43f5e', '#38bdf8', '#4ade80', '#c084fc', '#fb923c'];
+      const pieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 3 + 2,
+        vx: (Math.random() - 0.5) * 2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.15
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx;
+          p.rot += p.vrot;
+          if (p.y > canvas.height) {
+            p.y = -20;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        confettiAnimId = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    function stopConfetti() {
+      if (confettiAnimId) {
+        cancelAnimationFrame(confettiAnimId);
+        confettiAnimId = null;
+      }
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    window.addEventListener('resize', () => {
+      if (confettiAnimId) {
+        const canvas = document.getElementById('confetti-canvas');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+    });
+
+    // 初期描画
+    window.onload = function () {
+      renderTeamInputs();
+    };
+  </script>
+</body>
+</html>
